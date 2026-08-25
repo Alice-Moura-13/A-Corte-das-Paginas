@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum StatusLeitura {
+  QUERO_LER
+  LENDO
+  LIDO
+}
+
+model Usuario {
+  id         String   @id @default(uuid())
+  nome       String
+  email      String   @unique
+  senhaHash  String   @map("senha_hash")
+  criadoEm   DateTime @default(now()) @map("criado_em")
+
+  itens             EstanteItem[]
+  descartes         RecomendacaoDescartada[]
+
+  @@map("usuarios")
+}
+
+model Livro {
+  id            String   @id @default(uuid())
+  titulo        String
+  autor         String
+  genero        String
+  sinopse       String?
+  ano           Int?
+  capaUrl       String?  @map("capa_url")
+  totalPaginas  Int?     @map("total_paginas")
+  criadoEm      DateTime @default(now()) @map("criado_em")
+
+  itens     EstanteItem[]
+  descartes RecomendacaoDescartada[]
+
+  @@index([genero])
+  @@map("livros")
+}
+
+model EstanteItem {
+  id           String        @id @default(uuid())
+  usuarioId    String        @map("usuario_id")
+  livroId      String        @map("livro_id")
+  status       StatusLeitura @default(QUERO_LER)
+  nota         Int?          // 1 a 5, exigido apenas quando status = LIDO (RN01, RN02)
+  resenha      String?
+  paginaAtual  Int           @default(0) @map("pagina_atual")
+  atualizadoEm DateTime      @updatedAt @map("atualizado_em")
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  livro   Livro   @relation(fields: [livroId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, livroId]) // RN03: um item de estante por usuário/livro
+  @@map("estante_itens")
+}
+
+model RecomendacaoDescartada {
+  id        String   @id @default(uuid())
+  usuarioId String   @map("usuario_id")
+  livroId   String   @map("livro_id")
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  livro   Livro   @relation(fields: [livroId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, livroId]) // RN07: não repetir descarte
+  @@map("recomendacoes_descartadas")
+}
